@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام متابعة التعبئة والشحن | Packing & Dispatch System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html[dir="ltr"] body {
+      font-family: 'Inter', 'Cairo', sans-serif;
+    }
+    .report-box {
+      font-family: 'JetBrains Mono', 'Inter', monospace;
+      direction: ltr;
+      text-align: left;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- الشريط العلوي البسيط والمنظم -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- العنوان والوردية الحالية -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-extrabold text-base">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="appTitle" class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">نظام متابعة التعبئة والشحن</h1>
+          <p id="headerShiftInfo" class="text-xs text-slate-500 font-semibold">الوردية الحالية: نهار (08:00 - 20:00)</p>
+        </div>
+      </div>
+
+      <!-- مبدّل الواجهتين (Operators / Supervisors) -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 order-3 sm:order-2 w-full sm:w-auto">
+        <button id="navOperatorsBtn" type="button" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white">
+          <span id="navOperatorsTxt">Operators (المشغلين و CCR)</span>
+        </button>
+        <button id="navSupervisorsBtn" type="button" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <span id="navSupervisorsTxt">Supervisors (المشرفين)</span>
+          <span id="supLockBadge" class="text-xs">🔒</span>
+        </button>
+      </div>
+
+      <!-- أزرار اللغة والقفل -->
+      <div class="flex items-center gap-2 order-2 sm:order-3">
+        <button id="btnLockSupervisor" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition items-center gap-1">
+          <span>🔒</span>
+          <span id="btnLockSupTxt">قفل المشرف</span>
+        </button>
+        <button id="btnLangToggle" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs sm:text-sm font-extrabold transition">
+          <span id="langToggleTxt">EN</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- حاوية الإشعارات السريعة -->
+  <div id="toastArea" class="fixed bottom-4 left-4 right-4 sm:right-auto sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- نافذة التحقق من رمز PIN للمشرفين -->
+  <div id="pinModal" class="fixed inset-0 bg-slate-950/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200">
+      <h3 id="pinTitle" class="text-base sm:text-lg font-extrabold text-slate-900 mb-1">دخول واجهة المشرفين</h3>
+      <p id="pinDesc" class="text-xs text-slate-500 mb-4">أدخل رمز PIN للمتابعة (الافتراضي: 1234)</p>
+      <form id="pinForm" class="space-y-4">
+        <input type="password" inputmode="numeric" maxlength="8" id="pinField" required placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-center text-xl font-extrabold tracking-[0.4em] focus:outline-none focus:border-slate-900 focus:bg-white" />
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" id="btnPinCancel" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">إلغاء</button>
+          <button type="submit" id="btnPinSubmit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm">دخول</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة التأكيد المخصصة (بديل آمن لـ confirm) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-950/60 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+      <h3 id="confirmTitle" class="text-base font-extrabold text-slate-900 mb-2">تأكيد الإجراء</h3>
+      <p id="confirmBody" class="text-sm text-slate-600 mb-5"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="confirmNoBtn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">إلغاء</button>
+        <button type="button" id="confirmYesBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm">نعم، متابعة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل شحنة (للمشرفين فقط) -->
+  <div id="editModal" class="fixed inset-0 bg-slate-950/60 z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 my-8">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <h3 id="editModalHeading" class="text-base font-extrabold text-slate-900">تعديل بيانات الشحنة</h3>
+        <button type="button" id="btnCloseEdit" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+      <form id="editForm" class="space-y-3.5">
+        <input type="hidden" id="editRecordId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="lblEditDate" class="block text-xs font-bold text-slate-700 mb-1">التاريخ</label>
+            <input type="date" id="editDate" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label id="lblEditShift" class="block text-xs font-bold text-slate-700 mb-1">الوردية</label>
+            <select id="editShift" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold">
+              <option value="Day">Day (08:00 - 20:00)</option>
+              <option value="Night">Night (20:00 - 08:00)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="lblEditOp" class="block text-xs font-bold text-slate-700 mb-1">المُشغّل</label>
+            <input type="text" id="editOp" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label id="lblEditChannel" class="block text-xs font-bold text-slate-700 mb-1">قناة البيع</label>
+            <select id="editChannel" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold">
+              <option value="Plant sales">Plant sales</option>
+              <option value="Khumrah sales">Khumrah sales</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="lblEditProd" class="block text-xs font-bold text-slate-700 mb-1">المنتج</label>
+            <select id="editProd" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label id="lblEditTons" class="block text-xs font-bold text-slate-700 mb-1">الكمية (طن)</label>
+            <input type="number" step="0.01" min="0.01" id="editTons" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label id="lblEditStart" class="block text-xs font-bold text-slate-700 mb-1">بدء التحميل</label>
+            <input type="time" id="editStart" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label id="lblEditEnd" class="block text-xs font-bold text-slate-700 mb-1">نهاية التحميل</label>
+            <input type="time" id="editEnd" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label id="lblEditNotes" class="block text-xs font-bold text-slate-700 mb-1">ملاحظات / سبب التأخير</label>
+          <input type="text" id="editNotes" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="btnCancelEdit" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">إلغاء</button>
+          <button type="submit" id="btnSaveEdit" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 flex-1">
+
+    <!-- ================================================================= -->
+    <!-- واجهة 1: OPERATORS (المشغلين و CCR)                               -->
+    <!-- ================================================================= -->
+    <section id="operatorsView" class="space-y-5">
+      <!-- التبويبات الفرعية للمشغلين -->
+      <div class="bg-white p-1.5 rounded-2xl border border-slate-200 grid grid-cols-2 gap-2">
+        <button id="opTabLoading" type="button" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white">
+          <span id="opTabLoadingTxt">تسجيل تحميل الشاحنات / Truck Loading Log</span>
+        </button>
+        <button id="opTabStock" type="button" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
+          <span id="opTabStockTxt">مستويات الصوامع والمخزون / Silo Levels & Stock</span>
+        </button>
+      </div>
+
+      <!-- التبويب الفرعي أ: تسجيل تحميل الشاحنات -->
+      <div id="opPanelLoading" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- نموذج الإدخال السريع -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-2xs">
+          <div class="pb-3 mb-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 id="opFormTitle" class="text-base sm:text-lg font-extrabold text-slate-900">تسجيل تحميل شاحنة</h2>
+              <p id="opFormSub" class="text-xs text-slate-500">تعبئة تلقائية للتاريخ والوردية الحالية</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">Operators</span>
+          </div>
+
+          <form id="truckLoadForm" class="space-y-4">
+            <!-- التاريخ والوردية -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label id="lblOpDate" for="opDate" class="block text-xs font-bold text-slate-700 mb-1.5">التاريخ</label>
+                <input type="date" id="opDate" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold focus:outline-none focus:border-slate-900 focus:bg-white" />
+              </div>
+              <div>
+                <label id="lblOpShift" class="block text-xs font-bold text-slate-700 mb-1.5">الوردية</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-shift="Day" class="op-shift-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-extrabold transition">
+                    <span id="opShiftDayTxt">نهار (08:00-20:00)</span>
+                  </button>
+                  <button type="button" data-shift="Night" class="op-shift-btn py-2.5 px-2 rounded-xl border text-xs sm:text-sm font-extrabold transition">
+                    <span id="opShiftNightTxt">ليل (20:00-08:00)</span>
+                  </button>
+                </div>
+                <input type="hidden" id="opShift" value="Day" />
+              </div>
+            </div>
+
+            <!-- اسم المشغل وقناة المبيعات -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label id="lblOpName" for="opName" class="block text-xs font-bold text-slate-700 mb-1.5">اسم المُشغّل</label>
+                <input type="text" id="opName" required placeholder="اكتب اسم المُشغّل..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold focus:outline-none focus:border-slate-900 focus:bg-white" />
+              </div>
+              <div>
+                <label id="lblOpChannel" class="block text-xs font-bold text-slate-700 mb-1.5">قناة المبيعات</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" data-channel="Plant sales" class="op-channel-btn py-2.5 px-2 rounded-xl border text-xs font-extrabold transition">Plant sales</button>
+                  <button type="button" data-channel="Khumrah sales" class="op-channel-btn py-2.5 px-2 rounded-xl border text-xs font-extrabold transition">Khumrah sales</button>
+                </div>
+                <input type="hidden" id="opChannel" value="Plant sales" />
+              </div>
+            </div>
+
+            <!-- المنتج (أزرار اختيار سريع مقيدة بالمشرف) -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label id="lblOpProduct" class="block text-xs font-bold text-slate-700">المنتج</label>
+                <span id="lblProductLockNote" class="text-[11px] font-semibold text-slate-400">🔒 التعديل للمشرفين فقط</span>
+              </div>
+              <div id="opProductsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+              <input type="hidden" id="opProduct" required />
+            </div>
+
+            <!-- أوقات التحميل والمدة -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label id="lblOpStart" for="opStart" class="block text-xs font-bold text-slate-700 mb-1">بدء التحميل</label>
+                  <div class="flex gap-1.5">
+                    <input type="time" id="opStart" required class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold focus:outline-none focus:border-slate-900" />
+                    <button type="button" id="btnOpStartNow" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">الآن</button>
+                  </div>
+                </div>
+                <div>
+                  <label id="lblOpEnd" for="opEnd" class="block text-xs font-bold text-slate-700 mb-1">نهاية التحميل</label>
+                  <div class="flex gap-1.5">
+                    <input type="time" id="opEnd" required class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold focus:outline-none focus:border-slate-900" />
+                    <button type="button" id="btnOpEndNow" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">الآن</button>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                <span id="lblOpDur" class="font-bold text-slate-600">مدة التحميل المحسوبة:</span>
+                <span id="opDurBadge" class="px-2.5 py-0.5 rounded-lg bg-slate-200 text-slate-900 font-extrabold">0 دقيقة</span>
+              </div>
+            </div>
+
+            <!-- الكمية بالطن -->
+            <div>
+              <label id="lblOpTons" for="opTons" class="block text-xs font-bold text-slate-700 mb-1.5">الكمية (كم طن)</label>
+              <input type="number" id="opTons" step="0.01" min="0.01" max="500" required placeholder="0.00" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-base font-extrabold focus:outline-none focus:border-slate-900 focus:bg-white" />
+              <div class="grid grid-cols-5 gap-1.5 mt-2">
+                <button type="button" data-ton="25" class="ton-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-extrabold text-slate-800">25</button>
+                <button type="button" data-ton="30" class="ton-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-extrabold text-slate-800">30</button>
+                <button type="button" data-ton="35" class="ton-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-extrabold text-slate-800">35</button>
+                <button type="button" data-ton="40" class="ton-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-extrabold text-slate-800">40</button>
+                <button type="button" data-ton="50" class="ton-preset-btn py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-extrabold text-slate-800">50</button>
+              </div>
+            </div>
+
+            <!-- سبب التأخير والملاحظات -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label id="lblOpDelay" for="opDelaySelect" class="block text-xs font-bold text-slate-700 mb-1.5">سبب التأخير</label>
+                <select id="opDelaySelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-slate-900">
+                  <option value="Normal">لا يوجد / Normal</option>
+                  <option value="Scale Queue">انتظار ميزان / Scale Queue</option>
+                  <option value="Conveyor/Equipment Issue">عطل سير أو معدة / Conveyor/Equipment Issue</option>
+                  <option value="Cleaning/Changeover">تنظيف أو تغيير منتج / Cleaning/Changeover</option>
+                  <option value="Driver Delay">تأخر السائق / Driver Delay</option>
+                  <option value="Other">أخرى / Other</option>
+                </select>
+              </div>
+              <div>
+                <label id="lblOpNoteText" for="opNoteText" class="block text-xs font-bold text-slate-700 mb-1.5">ملاحظة إضافية (اختياري)</label>
+                <input type="text" id="opNoteText" placeholder="تفاصيل إضافية..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm focus:outline-none focus:border-slate-900 focus:bg-white" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm sm:text-base transition">
+              <span id="btnSaveLoadTxt">حفظ الشحنة</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- ملخص الوردية الحالية وجدول أحدث الشحنات (للقراءة فقط) -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200">
+              <p id="opStatTrucksLbl" class="text-xs font-bold text-slate-500 mb-1">سيارات الوردية الحالية</p>
+              <p id="opStatTrucksVal" class="text-3xl font-extrabold text-slate-900">0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200">
+              <p id="opStatTonsLbl" class="text-xs font-bold text-slate-500 mb-1">أطنان الوردية الحالية</p>
+              <p id="opStatTonsVal" class="text-3xl font-extrabold text-emerald-700">0</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200">
+            <div class="pb-3 mb-3 border-b border-slate-100">
+              <h3 id="opRecentHeading" class="text-sm sm:text-base font-extrabold text-slate-900">أحدث شحنات الوردية الحالية</h3>
+              <p id="opRecentNote" class="text-xs text-slate-500">عرض للقراءة فقط — التعديل والحذف متاح للمشرفين</p>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 font-extrabold">
+                    <th id="opThProd" class="py-2.5 px-3 text-right">المنتج</th>
+                    <th id="opThChan" class="py-2.5 px-3 text-right">القناة</th>
+                    <th id="opThTime" class="py-2.5 px-3 text-right">الوقت / المدة</th>
+                    <th id="opThTons" class="py-2.5 px-3 text-right">الطن</th>
+                    <th id="opThNote" class="py-2.5 px-3 text-right">الحالة / ملاحظة</th>
+                  </tr>
+                </thead>
+                <tbody id="opRecentBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- التبويب الفرعي ب: مستويات الصوامع والمخزون (Silo Levels & Stock) -->
+      <div id="opPanelStock" class="hidden space-y-5">
+        <form id="stockReportForm" class="space-y-5">
+          <!-- شريط التاريخ والوردية وحفظ القراءة -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="stockTitle" class="text-base sm:text-lg font-extrabold text-slate-900">مستويات الصوامع ومخزون الأكياس والكلنكر</h2>
+              <p id="stockSub" class="text-xs text-slate-500">تُحفظ البيانات لتوليد تقرير الواتساب للمشرفين تلقائياً</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="date" id="stkDate" required class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold" />
+              <select id="stkShift" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold">
+                <option value="Day">Day (08:00-20:00)</option>
+                <option value="Night">Night (20:00-08:00)</option>
+              </select>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold transition">
+                <span id="btnSaveStockTxt">حفظ قراءة الصوامع والمخزون</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- بطاقة 1: مستويات وسعة الصوامع -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3">
+              <h3 id="cardSilosTitle" class="text-sm sm:text-base font-extrabold text-slate-900 pb-2 border-b border-slate-100">مستويات الصوامع (Silo Levels)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-700 text-xs font-extrabold">
+                      <th class="py-2 px-2 text-left" dir="ltr">Silo</th>
+                      <th class="py-2 px-2 text-center">Level %</th>
+                      <th class="py-2 px-2 text-center">Status</th>
+                      <th class="py-2 px-2 text-center">Meters</th>
+                      <th class="py-2 px-2 text-center">Cap (t)</th>
+                      <th class="py-2 px-2 text-center">Est. Tons</th>
+                    </tr>
+                  </thead>
+                  <tbody id="siloTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- بطاقة 2: مخزون الأكياس وأكياس الكلنكر (BAG STOCK) -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3.5">
+              <h3 id="cardBagStockTitle" class="text-sm sm:text-base font-extrabold text-slate-900 pb-2 border-b border-slate-100">مخزون الأكياس وأكياس الكلنكر (BAG STOCK)</h3>
+
+              <!-- SRC -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-800" dir="ltr">SRC CPI Plts (3.6k)</span>
+                  <span class="text-xs font-extrabold text-emerald-700" dir="ltr">Total = (<span id="totSrcBags">36450</span>) bags</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Plts (3.6k)</label>
+                    <input type="number" min="0" id="stkSrcPlts" value="10" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Loose</label>
+                    <input type="number" min="0" id="stkSrcLoose" value="450" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- JC -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-800" dir="ltr">JC CPI Plts (3.6k)</span>
+                  <span class="text-xs font-extrabold text-emerald-700" dir="ltr">Total = (<span id="totJcBags">125249</span>) bags</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Plts (3.6k)</label>
+                    <input type="number" min="0" id="stkJcPlts" value="34" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Loose</label>
+                    <input type="number" min="0" id="stkJcLoose" value="2849" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- W.C New design -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-800" dir="ltr">W.C. New design plts</span>
+                  <span class="text-xs font-extrabold text-emerald-700" dir="ltr">Total = (<span id="totWcBags">91343</span>) bags</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Pallets (7.5k)</label>
+                    <input type="number" min="0" id="stkWc75" value="12" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Pallets (7.k)</label>
+                    <input type="number" min="0" id="stkWc70" value="0" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Loose</label>
+                    <input type="number" min="0" id="stkWcLoose" value="1343" class="bag-calc w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- CK (🇯🇴) jumbo bags (أكياس الكلنكر والمتبقي) -->
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-300 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-900" dir="ltr">CK (🇯🇴) jumbo bags (Clinker)</span>
+                  <span class="text-xs font-extrabold text-slate-700" dir="ltr">Remaining Plts: <span id="remCkPltsDisplay">07</span></span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label id="lblCkStart" class="block text-[11px] font-bold text-slate-500">الرصيد الكلي (Plts)</label>
+                    <input type="number" min="0" id="stkCkStartPlts" value="7" class="bag-calc w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                  <div>
+                    <label id="lblCkUsed" class="block text-[11px] font-bold text-slate-500">المستخدم بالوردية</label>
+                    <input type="number" min="0" id="stkCkUsedPlts" value="0" class="bag-calc w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                  <div>
+                    <label id="lblCkRem" class="block text-[11px] font-bold text-slate-700">المتبقي (Remaining)</label>
+                    <input type="number" min="0" id="stkCkRemPlts" value="7" readonly class="w-full px-2.5 py-1.5 rounded-lg bg-slate-200 border border-slate-300 text-sm font-extrabold text-slate-900" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500">Loose Bags</label>
+                    <input type="number" min="0" id="stkCkLoose" value="14" class="bag-calc w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-sm font-extrabold" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- بطاقة 3: تمزق الأكياس (BAG BURSTAGE) -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h3 id="cardBurstTitle" class="text-sm sm:text-base font-extrabold text-slate-900">تمزق الأكياس (BAG BURSTAGE)</h3>
+                <span class="text-xs font-extrabold text-slate-700" dir="ltr">Total = <span id="totBurstBags">407</span> bags - <span id="avgBurstPct">0.66</span>%</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" dir="ltr">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p class="text-xs font-extrabold text-slate-800">W.C</p>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-500">Bags</label>
+                      <input type="number" min="0" id="bstWcBags" value="2" class="burst-calc w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-500">%</label>
+                      <input type="number" step="0.01" min="0" id="bstWcPct" value="0.58" class="burst-calc w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                    </div>
+                  </div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p class="text-xs font-extrabold text-slate-800">SRC</p>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-500">Bags</label>
+                      <input type="number" min="0" id="bstSrcBags" value="0" class="burst-calc w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-500">%</label>
+                      <input type="number" step="0.01" min="0" id="bstSrcPct" value="0.00" class="burst-calc w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                    </div>
+                  </div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p class="text-xs font-extrabold text-slate-800">J-C</p>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-500">Bags</label>
+                      <input type="number" min="0" id="bstJcBags" value="405" class="burst-calc w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-bold text-slate-500">%</label>
+                      <input type="number" step="0.01" min="0" id="bstJcPct" value="0.66" class="burst-calc w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- بطاقة 4: مستهلكات الطابعات (Printer consumables) -->
+            <div class="lg:col-span-6 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3">
+              <h3 id="cardPrinterTitle" class="text-sm sm:text-base font-extrabold text-slate-900 pb-2 border-b border-slate-100">مستهلكات الطابعات (Printer consumables)</h3>
+              <div class="space-y-2" dir="ltr">
+                <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <span class="col-span-3 text-xs font-extrabold text-slate-800">Makeup</span>
+                  <input type="number" min="0" id="prtMakeupQty" value="3" class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                  <input type="text" id="prtMakeupExp" value="" placeholder="Expiry date" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold" />
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <span class="col-span-3 text-xs font-extrabold text-slate-800">Ink</span>
+                  <input type="number" min="0" id="prtInkQty" value="6" class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                  <input type="text" id="prtInkExp" value="" placeholder="Expiry date" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold" />
+                </div>
+                <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <span class="col-span-3 text-xs font-extrabold text-slate-800">Cleaner</span>
+                  <input type="number" min="0" id="prtCleanerQty" value="1" class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold" />
+                  <input type="text" id="prtCleanerExp" value="22 Oct 2026" placeholder="Expiry date" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- واجهة 2: SUPERVISORS (المشرفين)                                  -->
+    <!-- ================================================================= -->
+    <section id="supervisorsView" class="hidden space-y-5">
+      <!-- التبويبات الفرعية للمشرفين -->
+      <div class="bg-white p-1.5 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <button id="supTabDash" type="button" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white">
+          <span id="supTabDashTxt">لوحة المتابعة والأداء / Live Dashboard</span>
+        </button>
+        <button id="supTabWhatsApp" type="button" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
+          <span id="supTabWhatsAppTxt">تقارير الواتساب / WhatsApp Reports</span>
+        </button>
+        <button id="supTabSettings" type="button" class="py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
+          <span id="supTabSettingsTxt">إدارة السجل والإعدادات / Log & Settings</span>
+        </button>
+      </div>
+
+      <!-- التبويب الفرعي أ: لوحة المتابعة والأداء (Live Dashboard & Analytics) -->
+      <div id="supPanelDash" class="space-y-5">
+        <!-- شريط الفلاتر -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="dashTitle" class="text-base sm:text-lg font-extrabold text-slate-900">لوحة المتابعة وتحليل المنتجات</h2>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex-1 sm:flex-initial">
+              <label id="lblDashDate" for="dashDate" class="text-xs font-bold text-slate-500">التاريخ:</label>
+              <input type="date" id="dashDate" class="bg-transparent text-xs sm:text-sm font-bold text-slate-900 focus:outline-none" />
+              <button type="button" id="btnDashAllDates" class="text-xs font-bold text-slate-700 bg-white border border-slate-300 px-2 py-0.5 rounded">الكل</button>
+            </div>
+
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 flex-1 sm:flex-initial">
+              <button type="button" data-dshift="ALL" class="dash-shift-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white flex-1">الكل</button>
+              <button type="button" data-dshift="Day" class="dash-shift-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 flex-1">نهار (08-20)</button>
+              <button type="button" data-dshift="Night" class="dash-shift-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 flex-1">ليل (20-08)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- بطاقات KPI الرئيسية -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200">
+            <p id="kpiTrucksLbl" class="text-xs font-bold text-slate-500 mb-1">إجمالي السيارات المحمّلة</p>
+            <p id="kpiTrucksVal" class="text-3xl font-extrabold text-slate-900">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200">
+            <p id="kpiTonsLbl" class="text-xs font-bold text-slate-500 mb-1">إجمالي الأطنان المحمّلة</p>
+            <p id="kpiTonsVal" class="text-3xl font-extrabold text-emerald-700">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200">
+            <p id="kpiAvgLbl" class="text-xs font-bold text-slate-500 mb-1">متوسط وقت التحميل (دقيقة)</p>
+            <p id="kpiAvgVal" class="text-3xl font-extrabold text-slate-900">0</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200">
+            <p id="kpiClinkerLbl" class="text-xs font-bold text-slate-500 mb-1">كلنكر التصدير (سيارات / طن)</p>
+            <p id="kpiClinkerVal" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0 / 0</p>
+          </div>
+        </div>
+
+        <!-- جدول التحليل المستقل لكل منتج -->
+        <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200">
+          <div class="pb-3 mb-4 border-b border-slate-100">
+            <h3 id="prodBreakdownTitle" class="text-base font-extrabold text-slate-900">التحليل المستقل لكل منتج</h3>
+            <p id="prodBreakdownSub" class="text-xs text-slate-500">عدد السيارات المحملة • كم طن حُمل • أقل وقت • أكثر وقت • متوسط وقت التحميل</p>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-900 text-white text-xs font-extrabold">
+                  <th id="thProdName" class="py-3 px-3 text-right">المنتج</th>
+                  <th id="thProdTrucks" class="py-3 px-3 text-center">عدد السيارات</th>
+                  <th id="thProdTons" class="py-3 px-3 text-center">إجمالي الأطنان</th>
+                  <th id="thProdMin" class="py-3 px-3 text-center">أقل وقت (د)</th>
+                  <th id="thProdMax" class="py-3 px-3 text-center">أكثر وقت (د)</th>
+                  <th id="thProdAvg" class="py-3 px-3 text-center">متوسط الوقت (د)</th>
+                </tr>
+              </thead>
+              <tbody id="prodStatsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- التبويب الفرعي ب: تقارير الواتساب (WhatsApp Reports) -->
+      <div id="supPanelWhatsApp" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="waTitle" class="text-base sm:text-lg font-extrabold text-slate-900">تقارير الواتساب (نهاية الوردية / نهاية اليوم)</h2>
+            <p id="waSub" class="text-xs text-slate-500">تجميع تلقائي جاهز للنسخ أو الإرسال المباشر عبر واتساب</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="date" id="waDate" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold" />
+            <select id="waShift" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold">
+              <option value="ALL" id="optWaFullDay">تقرير نهاية اليوم الكامل (Full Day)</option>
+              <option value="Day" id="optWaDay">نهاية الوردية النهارية (08:00 - 20:00)</option>
+              <option value="Night" id="optWaNight">نهاية الوردية الليلية (20:00 - 08:00)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- التقرير الأول -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 flex flex-col justify-between space-y-3">
+            <div>
+              <h3 id="waRep1Title" class="text-sm sm:text-base font-extrabold text-slate-900 mb-2">1. تقرير المبيعات والشحن (Sales & Dispatch)</h3>
+              <textarea id="waReport1Box" rows="23" class="report-box w-full p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs sm:text-sm leading-relaxed border border-slate-800 focus:outline-none"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button type="button" id="btnCopyWa1" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold">
+                <span id="txtCopyWa1">نسخ التقرير / Copy Report</span>
+              </button>
+              <button type="button" id="btnSendWa1" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold">
+                <span id="txtSendWa1">إرسال واتساب / WhatsApp</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- التقرير الثاني -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 flex flex-col justify-between space-y-3">
+            <div>
+              <h3 id="waRep2Title" class="text-sm sm:text-base font-extrabold text-slate-900 mb-2">2. تقرير الصوامع والأكياس والتمزق والمستهلكات</h3>
+              <textarea id="waReport2Box" rows="23" class="report-box w-full p-3.5 rounded-xl bg-slate-900 text-slate-100 text-xs sm:text-sm leading-relaxed border border-slate-800 focus:outline-none"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button type="button" id="btnCopyWa2" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-extrabold">
+                <span id="txtCopyWa2">نسخ التقرير / Copy Report</span>
+              </button>
+              <button type="button" id="btnSendWa2" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold">
+                <span id="txtSendWa2">إرسال واتساب / WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- التبويب الفرعي ج: إدارة السجل والإعدادات (Log & Settings) -->
+      <div id="supPanelSettings" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- إدارة المنتجات -->
+          <div class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3">
+            <h3 id="setProdTitle" class="text-base font-extrabold text-slate-900">إدارة المنتجات المعتمدة</h3>
+            <form id="addProductForm" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input type="text" id="newProdName" required placeholder="اسم المنتج..." class="sm:col-span-6 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold" />
+              <select id="newProdCategory" class="sm:col-span-4 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold">
+                <option value="Grey">Grey</option>
+                <option value="White">White</option>
+                <option value="Clinker">Clinker</option>
+              </select>
+              <button type="submit" id="btnAddProd" class="sm:col-span-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold">إضافة</button>
+            </form>
+            <div id="managedProductsList" class="flex flex-wrap gap-2 pt-2"></div>
+          </div>
+
+          <!-- إعدادات PIN والبيانات -->
+          <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 space-y-3">
+            <h3 id="setSecTitle" class="text-base font-extrabold text-slate-900">الأمان وتصدير البيانات</h3>
+            <form id="pinChangeForm" class="flex gap-2">
+              <input type="password" inputmode="numeric" maxlength="8" id="updatedPinField" required placeholder="رمز PIN جديد (4 أرقام+)" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold" />
+              <button type="submit" id="btnUpdatePin" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold">تغيير PIN</button>
+            </form>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+              <button type="button" id="btnExportCsv" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Export CSV</button>
+              <button type="button" id="btnLoadSample" class="py-2.5 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold">Sample Data</button>
+              <button type="button" id="btnClearData" class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Clear Data</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- جدول السجل الكامل للمشرفين -->
+        <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="setLogTitle" class="text-base font-extrabold text-slate-900">سجل الشحنات الكامل (تعديل / حذف)</h3>
+            <input type="text" id="setSearchInput" placeholder="بحث بالمنتج أو المشغل أو الملاحظة..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-semibold" />
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-900 text-white text-xs font-extrabold">
+                  <th class="py-3 px-3 text-right">التاريخ / الوردية</th>
+                  <th class="py-3 px-3 text-right">المنتج</th>
+                  <th class="py-3 px-3 text-right">القناة</th>
+                  <th class="py-3 px-3 text-right">المُشغّل</th>
+                  <th class="py-3 px-3 text-right">الوقت والمدة</th>
+                  <th class="py-3 px-3 text-right">الكمية</th>
+                  <th class="py-3 px-3 text-right">ملاحظات</th>
+                  <th class="py-3 px-3 text-center">إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="fullLogTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl w-full mx-auto px-4 py-4 text-center text-xs text-slate-400 border-t border-slate-200 mt-6">
+    Packing & Dispatch System • نظام متابعة التعبئة والشحن
+  </footer>
+
+  <script>
+    (function () {
+      const KEYS = {
+        LOADS: 'pds_loads_v3',
+        PRODUCTS: 'pds_products_v3',
+        SNAPSHOTS: 'pds_snapshots_v3',
+        LAST_OP: 'pds_last_op_v3',
+        LANG: 'pds_lang_v3',
+        PIN: 'pds_pin_v3'
+      };
+
+      const DEFAULT_PRODUCTS = [
+        { name: 'White C Bags', category: 'White' },
+        { name: 'SRC Bag', category: 'Grey' },
+        { name: 'JC Bag', category: 'Grey' },
+        { name: 'OPC bulk', category: 'Grey' },
+        { name: 'PPC S Bulk', category: 'Grey' },
+        { name: 'SRC Bulk', category: 'Grey' },
+        { name: 'Bonyan Bulk', category: 'Grey' },
+        { name: 'White C Bulk', category: 'White' },
+        { name: 'White C Jumbo', category: 'White' },
+        { name: 'OWC Jumbo', category: 'White' },
+        { name: 'W.C export clinker', category: 'Clinker' }
+      ];
+
+      const SILO_DEFS = [
+        { id: 's1', label: '1', pct: 72, status: 'E/H', mtr: '00', cap: 5000 },
+        { id: 's2', label: '2', pct: 73, status: 'E/H', mtr: '00', cap: 5000 },
+        { id: 's3', label: '3', pct: 72, status: 'E/H', mtr: '00', cap: 5000 },
+        { id: 'ch1', label: 'Ch 1', pct: 84, status: 'E/H', mtr: '00', cap: 2500 },
+        { id: 'ch2', label: 'Ch 2', pct: 58, status: 'E/H', mtr: '00', cap: 2500 },
+        { id: 'ch3', label: 'Ch 3', pct: 44, status: 'E/H', mtr: '00', cap: 2500 },
+        { id: 'ch4', label: 'Ch 4', pct: 74, status: 'E/H', mtr: '00', cap: 2500 },
+        { id: 's5', label: 'Silo 5', pct: 74, status: 'E/H', mtr: '00', cap: 6000 }
+      ];
+
+      const I18N = {
+        ar: {
+          dir: 'rtl',
+          langBtn: 'EN',
+          appTitle: 'نظام متابعة التعبئة والشحن',
+          shiftInfo: (s) => `الوردية الحالية: ${s === 'Day' ? 'نهار (08:00 - 20:00)' : 'ليل (20:00 - 08:00)'}`,
+          navOp: 'Operators (المشغلين و CCR)',
+          navSup: 'Supervisors (المشرفين)',
+          lockSup: 'قفل المشرف',
+          opTabLoad: 'تسجيل تحميل الشاحنات / Truck Loading Log',
+          opTabStock: 'مستويات الصوامع والمخزون / Silo Levels & Stock',
+          opFormTitle: 'تسجيل تحميل شاحنة',
+          opFormSub: 'تعبئة تلقائية للتاريخ والوردية الحالية',
+          date: 'التاريخ',
+          shift: 'الوردية',
+          dayShift: 'نهار (08:00-20:00)',
+          nightShift: 'ليل (20:00-08:00)',
+          opName: 'اسم المُشغّل',
+          channel: 'قناة المبيعات',
+          product: 'المنتج',
+          prodLockNote: '🔒 التعديل للمشرفين فقط',
+          start: 'بدء التحميل',
+          end: 'نهاية التحميل',
+          now: 'الآن',
+          durLbl: 'مدة التحميل المحسوبة:',
+          min: 'دقيقة',
+          tons: 'الكمية (كم طن)',
+          delay: 'سبب التأخير',
+          note: 'ملاحظة إضافية (اختياري)',
+          saveLoad: 'حفظ الشحنة',
+          opStatTrucks: 'سيارات الوردية الحالية',
+          opStatTons: 'أطنان الوردية الحالية',
+          opRecentH: 'أحدث شحنات الوردية الحالية',
+          opRecentSub: 'عرض للقراءة فقط — التعديل والحذف متاح للمشرفين',
+          stockTitle: 'مستويات الصوامع ومخزون الأكياس والكلنكر',
+          stockSub: 'تُحفظ البيانات لتوليد تقرير الواتساب للمشرفين تلقائياً',
+          saveStock: 'حفظ قراءة الصوامع والمخزون',
+          supTabDash: 'لوحة المتابعة والأداء / Live Dashboard',
+          supTabWa: 'تقارير الواتساب / WhatsApp Reports',
+          supTabSet: 'إدارة السجل والإعدادات / Log & Settings',
+          dashTitle: 'لوحة المتابعة وتحليل المنتجات',
+          all: 'الكل',
+          kpiTrucks: 'إجمالي السيارات المحمّلة',
+          kpiTons: 'إجمالي الأطنان المحمّلة',
+          kpiAvg: 'متوسط وقت التحميل (دقيقة)',
+          kpiClinker: 'كلنكر التصدير (سيارات / طن)',
+          prodBreakTitle: 'التحليل المستقل لكل منتج',
+          prodBreakSub: 'عدد السيارات المحملة • كم طن حُمل • أقل وقت • أكثر وقت • متوسط وقت التحميل',
+          thProd: 'المنتج',
+          thTrucks: 'عدد السيارات',
+          thTons: 'إجمالي الأطنان',
+          thMin: 'أقل وقت (د)',
+          thMax: 'أكثر وقت (د)',
+          thAvg: 'متوسط الوقت (د)',
+          waTitle: 'تقارير الواتساب (نهاية الوردية / نهاية اليوم)',
+          waSub: 'تجميع تلقائي جاهز للنسخ أو الإرسال المباشر عبر واتساب',
+          optFull: 'تقرير نهاية اليوم الكامل (Full Day)',
+          optDay: 'نهاية الوردية النهارية (08:00 - 20:00)',
+          optNight: 'نهاية الوردية الليلية (20:00 - 08:00)',
+          copyBtn: 'نسخ التقرير / Copy Report',
+          waBtn: 'إرسال واتساب / WhatsApp',
+          toastLoadSaved: 'تم حفظ الشحنة بنجاح ✅',
+          toastStockSaved: 'تم حفظ قراءة الصوامع والمخزون ✅',
+          toastCopied: 'تم نسخ التقرير إلى الحافظة 📋',
+          toastWrongPin: 'رمز PIN غير صحيح',
+          toastPinSaved: 'تم تحديث رمز PIN بنجاح'
+        },
+        en: {
+          dir: 'ltr',
+          langBtn: 'عربي',
+          appTitle: 'Packing & Dispatch System',
+          shiftInfo: (s) => `Current Shift: ${s === 'Day' ? 'Day (08:00 - 20:00)' : 'Night (20:00 - 08:00)'}`,
+          navOp: 'Operators (Field & CCR)',
+          navSup: 'Supervisors',
+          lockSup: 'Lock Supervisor',
+          opTabLoad: 'Truck Loading Log',
+          opTabStock: 'Silo Levels & Stock',
+          opFormTitle: 'Log Truck Load',
+          opFormSub: 'Auto-filled date & current shift',
+          date: 'Date',
+          shift: 'Shift',
+          dayShift: 'Day (08:00-20:00)',
+          nightShift: 'Night (20:00-08:00)',
+          opName: 'Operator Name',
+          channel: 'Sales Channel',
+          product: 'Product',
+          prodLockNote: '🔒 Editable by Supervisors only',
+          start: 'Start Loading',
+          end: 'End Loading',
+          now: 'Now',
+          durLbl: 'Calculated Duration:',
+          min: 'min',
+          tons: 'Quantity (Tons)',
+          delay: 'Delay Reason',
+          note: 'Optional Note',
+          saveLoad: 'Save Load',
+          opStatTrucks: 'Current Shift Trucks',
+          opStatTons: 'Current Shift Tons',
+          opRecentH: 'Recent Current Shift Loads',
+          opRecentSub: 'Read-only view — Edit/Delete in Supervisors interface',
+          stockTitle: 'Silo Levels, Bag Stock & Clinker Bags',
+          stockSub: 'Saved automatically to generate WhatsApp reports for Supervisors',
+          saveStock: 'Save Stock & Silo Report',
+          supTabDash: 'Live Dashboard & Analytics',
+          supTabWa: 'WhatsApp Reports',
+          supTabSet: 'Log & Settings',
+          dashTitle: 'Live Dashboard & Product Analytics',
+          all: 'All',
+          kpiTrucks: 'Total Trucks Loaded',
+          kpiTons: 'Total Tons Loaded',
+          kpiAvg: 'Overall Avg Loading Time (min)',
+          kpiClinker: 'W.C Export Clinker (Trucks / Tons)',
+          prodBreakTitle: 'Independent Breakdown per Product',
+          prodBreakSub: 'Trucks Count • Total Tons • Min Time • Max Time • Average Loading Time',
+          thProd: 'Product',
+          thTrucks: 'Trucks Count',
+          thTons: 'Total Tons',
+          thMin: 'Min Time (m)',
+          thMax: 'Max Time (m)',
+          thAvg: 'Avg Time (m)',
+          waTitle: 'WhatsApp End-of-Shift & End-of-Day Reports',
+          waSub: 'Auto-compiled by Date & Shift, ready for Copy or WhatsApp Send',
+          optFull: 'End of Full Day Report',
+          optDay: 'End of Day Shift (08:00 - 20:00)',
+          optNight: 'End of Night Shift (20:00 - 08:00)',
+          copyBtn: 'Copy Report',
+          waBtn: 'Send via WhatsApp',
+          toastLoadSaved: 'Truck load saved ✅',
+          toastStockSaved: 'Silo & Stock report saved ✅',
+          toastCopied: 'Report copied to clipboard 📋',
+          toastWrongPin: 'Incorrect PIN code',
+          toastPinSaved: 'Supervisor PIN updated'
+        }
+      };
+
+      let state = {
+        lang: 'ar',
+        supUnlocked: false,
+        pin: '1234',
+        loads: [],
+        products: [],
+        snapshots: [],
+        selectedProduct: 'OPC bulk',
+        selectedChannel: 'Plant sales',
+        dashDate: '',
+        dashShift: 'ALL'
+      };
+
+      function getTodayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function getCurrentShift() {
+        const h = new Date().getHours();
+        return (h >= 8 && h < 20) ? 'Day' : 'Night';
+      }
+
+      function getHHMM(offsetMin = 0) {
+        const d = new Date(Date.now() + offsetMin * 60000);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function calcDuration(s, e) {
+        if (!s || !e) return 0;
+        const [sh, sm] = s.split(':').map(Number);
+        const [eh, em] = e.split(':').map(Number);
+        let st = sh * 60 + sm;
+        let en = eh * 60 + em;
+        if (en < st) en += 1440;
+        return en - st;
+      }
+
+      function formatReportDate(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-').map(Number);
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${String(d).padStart(2, '0')} ${months[m - 1]} ${y}`;
+      }
+
+      function fmtVal(n) {
+        const v = Number(n || 0);
+        if (v === 0) return '00';
+        return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
+      }
+
+      function generateSampleLoads(today) {
+        const raw = [
+          { date: today, shift: 'Day', operator: 'أحمد', channel: 'Plant sales', product: 'White C Bags', start: '08:10', end: '08:28', dur: 18, tons: 17, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'أحمد', channel: 'Plant sales', product: 'JC Bag', start: '08:35', end: '09:05', dur: 30, tons: 1545.5, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'إكرام', channel: 'Plant sales', product: 'JC Bag', start: '09:15', end: '09:42', dur: 27, tons: 1500, notes: 'Scale Queue' },
+          { date: today, shift: 'Day', operator: 'إكرام', channel: 'Plant sales', product: 'OPC bulk', start: '10:00', end: '10:16', dur: 16, tons: 1918.02, notes: 'Normal' },
+          { date: today, shift: 'Night', operator: 'خالد', channel: 'Plant sales', product: 'OPC bulk', start: '20:30', end: '20:52', dur: 22, tons: 1800, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'محمد', channel: 'Plant sales', product: 'PPC S Bulk', start: '11:00', end: '11:19', dur: 19, tons: 2051.45, notes: 'Normal' },
+          { date: today, shift: 'Night', operator: 'خالد', channel: 'Khumrah sales', product: 'SRC Bulk', start: '21:10', end: '21:25', dur: 15, tons: 673.1, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'أحمد', channel: 'Plant sales', product: 'SRC Bulk', start: '12:00', end: '12:21', dur: 21, tons: 151.7, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'محمد', channel: 'Plant sales', product: 'Bonyan Bulk', start: '13:10', end: '13:24', dur: 14, tons: 58.5, notes: 'Normal' },
+          { date: today, shift: 'Night', operator: 'إكرام', channel: 'Plant sales', product: 'White C Bulk', start: '22:00', end: '22:25', dur: 25, tons: 560.7, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'إكرام', channel: 'Plant sales', product: 'W.C export clinker', start: '14:00', end: '14:15', dur: 15, tons: 27.7, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'إكرام', channel: 'Plant sales', product: 'W.C export clinker', start: '14:25', end: '14:43', dur: 18, tons: 28.0, notes: 'Normal' },
+          { date: today, shift: 'Day', operator: 'إكرام', channel: 'Plant sales', product: 'W.C export clinker', start: '14:55', end: '15:11', dur: 16, tons: 27.5, notes: 'Normal' },
+          { date: today, shift: 'Night', operator: 'خالد', channel: 'Plant sales', product: 'W.C export clinker', start: '23:00', end: '23:20', dur: 20, tons: 27.85, notes: 'Normal' },
+          { date: today, shift: 'Night', operator: 'خالد', channel: 'Plant sales', product: 'W.C export clinker', start: '23:30', end: '23:47', dur: 17, tons: 27.6, notes: 'Normal' },
+          { date: today, shift: 'Night', operator: 'خالد', channel: 'Plant sales', product: 'W.C export clinker', start: '00:10', end: '00:29', dur: 19, tons: 27.7, notes: 'Normal' }
+        ];
+        return raw.map((r, i) => ({ id: 'smp_' + i + '_' + Date.now(), ...r, createdAt: Date.now() + i }));
+      }
+
+      function defaultSnapshot(date, shift) {
+        const silos = {};
+        SILO_DEFS.forEach(d => {
+          silos[d.id] = { pct: d.pct, status: d.status, mtr: d.mtr, cap: d.cap };
+        });
+        return {
+          date,
+          shift,
+          silos,
+          stock: {
+            srcPlts: 10, srcLoose: 450,
+            jcPlts: 34, jcLoose: 2849,
+            wc75: 12, wc70: 0, wcLoose: 1343,
+            ckStartPlts: 7, ckUsedPlts: 0, ckRemPlts: 7, ckLoose: 14
+          },
+          burstage: { wcBags: 2, wcPct: '0.58', srcBags: 0, srcPct: '0.00', jcBags: 405, jcPct: '0.66' },
+          printer: { makeupQty: 3, makeupExp: '', inkQty: 6, inkExp: '', cleanerQty: 1, cleanerExp: '22 Oct 2026' }
+        };
+      }
+
+      function loadAll() {
+        const today = getTodayISO();
+        state.dashDate = today;
+        try {
+          const l = localStorage.getItem(KEYS.LANG);
+          if (l === 'ar' || l === 'en') state.lang = l;
+          const p = localStorage.getItem(KEYS.PIN);
+          if (p) state.pin = p;
+          const prods = JSON.parse(localStorage.getItem(KEYS.PRODUCTS) || 'null');
+          state.products = Array.isArray(prods) && prods.length ? prods : [...DEFAULT_PRODUCTS];
+          const loads = JSON.parse(localStorage.getItem(KEYS.LOADS) || 'null');
+          state.loads = Array.isArray(loads) ? loads : generateSampleLoads(today);
+          const snaps = JSON.parse(localStorage.getItem(KEYS.SNAPSHOTS) || 'null');
+          state.snapshots = Array.isArray(snaps) && snaps.length ? snaps : [defaultSnapshot(today, getCurrentShift())];
+          const lastOp = localStorage.getItem(KEYS.LAST_OP);
+          if (lastOp) document.getElementById('opName').value = lastOp;
+        } catch (e) {
+          state.products = [...DEFAULT_PRODUCTS];
+          state.loads = generateSampleLoads(today);
+          state.snapshots = [defaultSnapshot(today, getCurrentShift())];
+        }
+        saveAll();
+      }
+
+      function saveAll() {
+        try {
+          localStorage.setItem(KEYS.LOADS, JSON.stringify(state.loads));
+          localStorage.setItem(KEYS.PRODUCTS, JSON.stringify(state.products));
+          localStorage.setItem(KEYS.SNAPSHOTS, JSON.stringify(state.snapshots));
+          localStorage.setItem(KEYS.LANG, state.lang);
+          localStorage.setItem(KEYS.PIN, state.pin);
+        } catch (e) {}
+      }
+
+      function toast(msg, isError = false) {
+        const area = document.getElementById('toastArea');
+        const el = document.createElement('div');
+        el.className = `${isError ? 'bg-rose-600' : 'bg-slate-900'} text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-bold`;
+        el.textContent = msg;
+        area.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      }
+
+      function askConfirm(title, body, onYes) {
+        const m = document.getElementById('confirmModal');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmBody').textContent = body;
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        const close = () => { m.classList.add('hidden'); m.classList.remove('flex'); };
+        document.getElementById('confirmNoBtn').onclick = close;
+        document.getElementById('confirmYesBtn').onclick = () => { close(); onYes(); };
+      }
+
+      function t() { return I18N[state.lang]; }
+
+      // التبديل بين واجهة Operators و Supervisors
+      function setMainView(role) {
+        if (role === 'supervisors' && !state.supUnlocked) {
+          const pm = document.getElementById('pinModal');
+          document.getElementById('pinField').value = '';
+          pm.classList.remove('hidden');
+          pm.classList.add('flex');
+          setTimeout(() => document.getElementById('pinField').focus(), 50);
+          return;
+        }
+        const opV = document.getElementById('operatorsView');
+        const supV = document.getElementById('supervisorsView');
+        const opB = document.getElementById('navOperatorsBtn');
+        const supB = document.getElementById('navSupervisorsBtn');
+
+        if (role === 'operators') {
+          opV.classList.remove('hidden');
+          supV.classList.add('hidden');
+          opB.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white';
+          supB.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5';
+        } else {
+          opV.classList.add('hidden');
+          supV.classList.remove('hidden');
+          supB.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white flex items-center justify-center gap-1.5';
+          opB.className = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+          refreshSupervisorAll();
+        }
+      }
+
+      document.getElementById('navOperatorsBtn').addEventListener('click', () => setMainView('operators'));
+      document.getElementById('navSupervisorsBtn').addEventListener('click', () => setMainView('supervisors'));
+
+      document.getElementById('pinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (document.getElementById('pinField').value.trim() === state.pin) {
+          state.supUnlocked = true;
+          document.getElementById('supLockBadge').textContent = '🔓';
+          const lb = document.getElementById('btnLockSupervisor');
+          lb.classList.remove('hidden');
+          lb.classList.add('flex');
+          document.getElementById('pinModal').classList.add('hidden');
+          document.getElementById('pinModal').classList.remove('flex');
+          setMainView('supervisors');
+        } else {
+          toast(t().toastWrongPin, true);
+        }
+      });
+      document.getElementById('btnPinCancel').addEventListener('click', () => {
+        document.getElementById('pinModal').classList.add('hidden');
+        document.getElementById('pinModal').classList.remove('flex');
+      });
+      document.getElementById('btnLockSupervisor').addEventListener('click', () => {
+        state.supUnlocked = false;
+        document.getElementById('supLockBadge').textContent = '🔒';
+        const lb = document.getElementById('btnLockSupervisor');
+        lb.classList.add('hidden');
+        lb.classList.remove('flex');
+        setMainView('operators');
+      });
+
+      // التبويبات الفرعية للمشغلين
+      document.getElementById('opTabLoading').addEventListener('click', () => {
+        document.getElementById('opPanelLoading').classList.remove('hidden');
+        document.getElementById('opPanelStock').classList.add('hidden');
+        document.getElementById('opTabLoading').className = 'py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white';
+        document.getElementById('opTabStock').className = 'py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+      });
+      document.getElementById('opTabStock').addEventListener('click', () => {
+        document.getElementById('opPanelLoading').classList.add('hidden');
+        document.getElementById('opPanelStock').classList.remove('hidden');
+        document.getElementById('opTabStock').className = 'py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white';
+        document.getElementById('opTabLoading').className = 'py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+        fillStockForm();
+      });
+
+      // التبويبات الفرعية للمشرفين
+      function setSupSubTab(sub) {
+        const panels = { dash: 'supPanelDash', wa: 'supPanelWhatsApp', set: 'supPanelSettings' };
+        const btns = { dash: 'supTabDash', wa: 'supTabWhatsApp', set: 'supTabSettings' };
+        Object.keys(panels).forEach(k => {
+          document.getElementById(panels[k]).classList.toggle('hidden', k !== sub);
+          document.getElementById(btns[k]).className = k === sub
+            ? 'py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition bg-slate-900 text-white'
+            : 'py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+        });
+        refreshSupervisorAll();
+      }
+      document.getElementById('supTabDash').addEventListener('click', () => setSupSubTab('dash'));
+      document.getElementById('supTabWhatsApp').addEventListener('click', () => setSupSubTab('wa'));
+      document.getElementById('supTabSettings').addEventListener('click', () => setSupSubTab('set'));
+
+      // منطق واجهة المشغلين
+      function setOpShift(val) {
+        document.getElementById('opShift').value = val;
+        document.querySelectorAll('.op-shift-btn').forEach(b => {
+          b.className = b.dataset.shift === val
+            ? 'op-shift-btn py-2.5 px-2 rounded-xl border border-slate-900 bg-slate-900 text-white text-xs sm:text-sm font-extrabold transition'
+            : 'op-shift-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition';
+        });
+      }
+      document.querySelectorAll('.op-shift-btn').forEach(b => b.addEventListener('click', () => setOpShift(b.dataset.shift)));
+
+      function setOpChannel(val) {
+        state.selectedChannel = val;
+        document.getElementById('opChannel').value = val;
+        document.querySelectorAll('.op-channel-btn').forEach(b => {
+          b.className = b.dataset.channel === val
+            ? 'op-channel-btn py-2.5 px-2 rounded-xl border border-slate-900 bg-slate-900 text-white text-xs font-extrabold transition'
+            : 'op-channel-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold transition';
+        });
+      }
+      document.querySelectorAll('.op-channel-btn').forEach(b => b.addEventListener('click', () => setOpChannel(b.dataset.channel)));
+
+      function renderOpProducts() {
+        const grid = document.getElementById('opProductsGrid');
+        grid.innerHTML = '';
+        if (!state.products.some(p => p.name === state.selectedProduct) && state.products.length) {
+          state.selectedProduct = state.products[0].name;
+        }
+        document.getElementById('opProduct').value = state.selectedProduct;
+        state.products.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dir = 'ltr';
+          btn.textContent = p.name;
+          btn.className = p.name === state.selectedProduct
+            ? 'py-2.5 px-2.5 rounded-xl border border-slate-900 bg-slate-900 text-white text-xs font-extrabold truncate'
+            : 'py-2.5 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold truncate';
+          btn.onclick = () => { state.selectedProduct = p.name; renderOpProducts(); };
+          grid.appendChild(btn);
+        });
+      }
+
+      function updateDurBadge() {
+        const m = calcDuration(document.getElementById('opStart').value, document.getElementById('opEnd').value);
+        document.getElementById('opDurBadge').textContent = `${m} ${t().min}`;
+      }
+      document.getElementById('btnOpStartNow').addEventListener('click', () => { document.getElementById('opStart').value = getHHMM(0); updateDurBadge(); });
+      document.getElementById('btnOpEndNow').addEventListener('click', () => { document.getElementById('opEnd').value = getHHMM(0); updateDurBadge(); });
+      document.getElementById('opStart').addEventListener('change', updateDurBadge);
+      document.getElementById('opEnd').addEventListener('change', updateDurBadge);
+
+      document.querySelectorAll('.ton-preset-btn').forEach(b => b.addEventListener('click', () => { document.getElementById('opTons').value = b.dataset.ton; }));
+
+      document.getElementById('truckLoadForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('opDate').value;
+        const shift = document.getElementById('opShift').value;
+        const operator = document.getElementById('opName').value.trim();
+        const channel = document.getElementById('opChannel').value;
+        const product = document.getElementById('opProduct').value;
+        const start = document.getElementById('opStart').value;
+        const end = document.getElementById('opEnd').value;
+        const tons = parseFloat(document.getElementById('opTons').value);
+        const delay = document.getElementById('opDelaySelect').value;
+        const extra = document.getElementById('opNoteText').value.trim();
+        const notes = extra ? `${delay} - ${extra}` : delay;
+
+        if (!date || !operator || !product || isNaN(tons) || tons <= 0) return;
+
+        state.loads.push({
+          id: 'ld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date, shift, operator, channel, product,
+          start, end, dur: calcDuration(start, end), tons, notes,
+          createdAt: Date.now()
+        });
+        localStorage.setItem(KEYS.LAST_OP, operator);
+        saveAll();
+        renderOpRecent();
+        toast(t().toastLoadSaved);
+
+        document.getElementById('opTons').value = '';
+        document.getElementById('opNoteText').value = '';
+        document.getElementById('opDelaySelect').value = 'Normal';
+        document.getElementById('opStart').value = end;
+        document.getElementById('opEnd').value = getHHMM(0);
+        updateDurBadge();
+      });
+
+      function renderOpRecent() {
+        const today = getTodayISO();
+        const curS = getCurrentShift();
+        const shiftItems = state.loads.filter(l => l.date === today && l.shift === curS);
+        const totalTons = shiftItems.reduce((s, l) => s + Number(l.tons || 0), 0);
+        document.getElementById('opStatTrucksVal').textContent = shiftItems.length;
+        document.getElementById('opStatTonsVal').textContent = Number(totalTons.toFixed(2));
+
+        const tbody = document.getElementById('opRecentBody');
+        tbody.innerHTML = '';
+        [...shiftItems].sort((a, b) => b.createdAt - a.createdAt).slice(0, 12).forEach(item => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="py-2.5 px-3 font-extrabold text-slate-900" dir="ltr">${item.product}</td>
+            <td class="py-2.5 px-3 text-slate-600">${item.channel}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-700" dir="ltr">${item.start}-${item.end} (${item.dur}m)</td>
+            <td class="py-2.5 px-3 font-extrabold text-emerald-700">${item.tons}</td>
+            <td class="py-2.5 px-3 text-slate-600">${item.notes}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // نموذج الصوامع والمخزون (Sub-tab B)
+      function buildSiloTable() {
+        const tbody = document.getElementById('siloTableBody');
+        tbody.innerHTML = '';
+        SILO_DEFS.forEach(s => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="py-1.5 px-2 font-extrabold text-slate-900" dir="ltr">${s.label}</td>
+            <td class="py-1 px-1.5"><input type="number" min="0" max="100" id="sl_pct_${s.id}" value="${s.pct}" class="silo-calc w-full px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-center text-xs font-extrabold" /></td>
+            <td class="py-1 px-1.5"><input type="text" id="sl_st_${s.id}" value="${s.status}" class="w-full px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-center text-xs font-bold" /></td>
+            <td class="py-1 px-1.5"><input type="text" id="sl_mtr_${s.id}" value="${s.mtr}" class="w-full px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-center text-xs font-extrabold" /></td>
+            <td class="py-1 px-1.5"><input type="number" min="0" id="sl_cap_${s.id}" value="${s.cap}" class="silo-calc w-full px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-center text-xs font-bold text-slate-600" /></td>
+            <td class="py-1 px-2 text-center text-xs font-extrabold text-emerald-700" id="sl_est_${s.id}">${Math.round(s.cap * s.pct / 100)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+        document.querySelectorAll('.silo-calc').forEach(inp => inp.addEventListener('input', recalcStockUI));
+      }
+
+      function recalcStockUI() {
+        SILO_DEFS.forEach(s => {
+          const pct = Number(document.getElementById(`sl_pct_${s.id}`).value || 0);
+          const cap = Number(document.getElementById(`sl_cap_${s.id}`).value || 0);
+          document.getElementById(`sl_est_${s.id}`).textContent = Math.round((cap * pct) / 100);
+        });
+        const srcT = (Number(document.getElementById('stkSrcPlts').value || 0) * 3600) + Number(document.getElementById('stkSrcLoose').value || 0);
+        document.getElementById('totSrcBags').textContent = srcT;
+
+        const jcT = (Number(document.getElementById('stkJcPlts').value || 0) * 3600) + Number(document.getElementById('stkJcLoose').value || 0);
+        document.getElementById('totJcBags').textContent = jcT;
+
+        const wcT = (Number(document.getElementById('stkWc75').value || 0) * 7500) + (Number(document.getElementById('stkWc70').value || 0) * 7000) + Number(document.getElementById('stkWcLoose').value || 0);
+        document.getElementById('totWcBags').textContent = wcT;
+
+        const ckStart = Number(document.getElementById('stkCkStartPlts').value || 0);
+        const ckUsed = Number(document.getElementById('stkCkUsedPlts').value || 0);
+        const ckRem = Math.max(0, ckStart - ckUsed);
+        document.getElementById('stkCkRemPlts').value = ckRem;
+        document.getElementById('remCkPltsDisplay').textContent = String(ckRem).padStart(2, '0');
+
+        const bTot = Number(document.getElementById('bstWcBags').value || 0) + Number(document.getElementById('bstSrcBags').value || 0) + Number(document.getElementById('bstJcBags').value || 0);
+        document.getElementById('totBurstBags').textContent = bTot;
+
+        const pcts = [
+          parseFloat(document.getElementById('bstWcPct').value || 0),
+          parseFloat(document.getElementById('bstSrcPct').value || 0),
+          parseFloat(document.getElementById('bstJcPct').value || 0)
+        ].filter(v => v > 0);
+        document.getElementById('avgBurstPct').textContent = pcts.length ? Math.max(...pcts).toFixed(2) : '0.00';
+      }
+
+      document.querySelectorAll('.bag-calc, .burst-calc').forEach(el => el.addEventListener('input', recalcStockUI));
+
+      function fillStockForm() {
+        const d = document.getElementById('stkDate').value || getTodayISO();
+        const s = document.getElementById('stkShift').value || getCurrentShift();
+        const snap = state.snapshots.find(x => x.date === d && x.shift === s) || state.snapshots[state.snapshots.length - 1] || defaultSnapshot(d, s);
+
+        SILO_DEFS.forEach(def => {
+          const v = snap.silos[def.id] || def;
+          document.getElementById(`sl_pct_${def.id}`).value = v.pct;
+          document.getElementById(`sl_st_${def.id}`).value = v.status || 'E/H';
+          document.getElementById(`sl_mtr_${def.id}`).value = v.mtr;
+          document.getElementById(`sl_cap_${def.id}`).value = v.cap;
+        });
+
+        document.getElementById('stkSrcPlts').value = snap.stock.srcPlts;
+        document.getElementById('stkSrcLoose').value = snap.stock.srcLoose;
+        document.getElementById('stkJcPlts').value = snap.stock.jcPlts;
+        document.getElementById('stkJcLoose').value = snap.stock.jcLoose;
+        document.getElementById('stkWc75').value = snap.stock.wc75;
+        document.getElementById('stkWc70').value = snap.stock.wc70;
+        document.getElementById('stkWcLoose').value = snap.stock.wcLoose;
+        document.getElementById('stkCkStartPlts').value = snap.stock.ckStartPlts ?? snap.stock.ckRemPlts ?? 7;
+        document.getElementById('stkCkUsedPlts').value = snap.stock.ckUsedPlts ?? 0;
+        document.getElementById('stkCkLoose').value = snap.stock.ckLoose;
+
+        document.getElementById('bstWcBags').value = snap.burstage.wcBags;
+        document.getElementById('bstWcPct').value = snap.burstage.wcPct;
+        document.getElementById('bstSrcBags').value = snap.burstage.srcBags;
+        document.getElementById('bstSrcPct').value = snap.burstage.srcPct;
+        document.getElementById('bstJcBags').value = snap.burstage.jcBags;
+        document.getElementById('bstJcPct').value = snap.burstage.jcPct;
+
+        document.getElementById('prtMakeupQty').value = snap.printer.makeupQty;
+        document.getElementById('prtMakeupExp').value = snap.printer.makeupExp;
+        document.getElementById('prtInkQty').value = snap.printer.inkQty;
+        document.getElementById('prtInkExp').value = snap.printer.inkExp;
+        document.getElementById('prtCleanerQty').value = snap.printer.cleanerQty;
+        document.getElementById('prtCleanerExp').value = snap.printer.cleanerExp;
+        recalcStockUI();
+      }
+
+      document.getElementById('stkDate').addEventListener('change', fillStockForm);
+      document.getElementById('stkShift').addEventListener('change', fillStockForm);
+
+      document.getElementById('stockReportForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('stkDate').value;
+        const shift = document.getElementById('stkShift').value;
+        const silos = {};
+        SILO_DEFS.forEach(def => {
+          silos[def.id] = {
+            pct: Number(document.getElementById(`sl_pct_${def.id}`).value || 0),
+            status: document.getElementById(`sl_st_${def.id}`).value.trim() || 'E/H',
+            mtr: document.getElementById(`sl_mtr_${def.id}`).value.trim() || '00',
+            cap: Number(document.getElementById(`sl_cap_${def.id}`).value || 0)
+          };
+        });
+        const snap = {
+          date, shift, silos,
+          stock: {
+            srcPlts: Number(document.getElementById('stkSrcPlts').value || 0),
+            srcLoose: Number(document.getElementById('stkSrcLoose').value || 0),
+            jcPlts: Number(document.getElementById('stkJcPlts').value || 0),
+            jcLoose: Number(document.getElementById('stkJcLoose').value || 0),
+            wc75: Number(document.getElementById('stkWc75').value || 0),
+            wc70: Number(document.getElementById('stkWc70').value || 0),
+            wcLoose: Number(document.getElementById('stkWcLoose').value || 0),
+            ckStartPlts: Number(document.getElementById('stkCkStartPlts').value || 0),
+            ckUsedPlts: Number(document.getElementById('stkCkUsedPlts').value || 0),
+            ckRemPlts: Number(document.getElementById('stkCkRemPlts').value || 0),
+            ckLoose: Number(document.getElementById('stkCkLoose').value || 0)
+          },
+          burstage: {
+            wcBags: Number(document.getElementById('bstWcBags').value || 0),
+            wcPct: Number(document.getElementById('bstWcPct').value || 0).toFixed(2),
+            srcBags: Number(document.getElementById('bstSrcBags').value || 0),
+            srcPct: Number(document.getElementById('bstSrcPct').value || 0).toFixed(2),
+            jcBags: Number(document.getElementById('bstJcBags').value || 0),
+            jcPct: Number(document.getElementById('bstJcPct').value || 0).toFixed(2)
+          },
+          printer: {
+            makeupQty: Number(document.getElementById('prtMakeupQty').value || 0),
+            makeupExp: document.getElementById('prtMakeupExp').value.trim(),
+            inkQty: Number(document.getElementById('prtInkQty').value || 0),
+            inkExp: document.getElementById('prtInkExp').value.trim(),
+            cleanerQty: Number(document.getElementById('prtCleanerQty').value || 0),
+            cleanerExp: document.getElementById('prtCleanerExp').value.trim()
+          }
+        };
+        const idx = state.snapshots.findIndex(x => x.date === date && x.shift === shift);
+        if (idx >= 0) state.snapshots[idx] = snap;
+        else state.snapshots.push(snap);
+        saveAll();
+        toast(t().toastStockSaved);
+      });
+
+      // واجهة المشرفين: لوحة المتابعة + تقارير الواتساب + الإعدادات
+      function refreshSupervisorAll() {
+        renderSupDashboard();
+        buildWhatsAppReports();
+        renderSupSettings();
+      }
+
+      function renderSupDashboard() {
+        const list = state.loads.filter(l => {
+          const md = !state.dashDate || l.date === state.dashDate;
+          const ms = state.dashShift === 'ALL' || l.shift === state.dashShift;
+          return md && ms;
+        });
+
+        const trucks = list.length;
+        const tons = list.reduce((s, l) => s + Number(l.tons || 0), 0);
+        const avgDur = trucks ? (list.reduce((s, l) => s + Number(l.dur || 0), 0) / trucks) : 0;
+        const clkList = list.filter(l => l.product.toLowerCase() === 'w.c export clinker');
+        const clkTons = clkList.reduce((s, l) => s + Number(l.tons || 0), 0);
+
+        document.getElementById('kpiTrucksVal').textContent = trucks;
+        document.getElementById('kpiTonsVal').textContent = Number(tons.toFixed(2));
+        document.getElementById('kpiAvgVal').textContent = avgDur.toFixed(1);
+        document.getElementById('kpiClinkerVal').textContent = `${clkList.length} / ${Number(clkTons.toFixed(2))}`;
+
+        const tbody = document.getElementById('prodStatsTableBody');
+        tbody.innerHTML = '';
+        const names = Array.from(new Set([...state.products.map(p => p.name), ...list.map(l => l.product)]));
+        names.forEach(name => {
+          const sub = list.filter(l => l.product === name);
+          const c = sub.length;
+          const tn = sub.reduce((s, l) => s + Number(l.tons || 0), 0);
+          const durs = sub.map(l => Number(l.dur || 0));
+          const minT = c ? Math.min(...durs) : '-';
+          const maxT = c ? Math.max(...durs) : '-';
+          const avgT = c ? (durs.reduce((a, b) => a + b, 0) / c).toFixed(1) : '-';
+
+          const tr = document.createElement('tr');
+          tr.className = c ? 'hover:bg-slate-50' : 'opacity-50';
+          tr.innerHTML = `
+            <td class="py-2.5 px-3 font-extrabold text-slate-900" dir="ltr">${name}</td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-slate-900">${c}</td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-emerald-700">${Number(tn.toFixed(2))}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-700">${minT}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-slate-700">${maxT}</td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-slate-900">${avgT}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('dashDate').addEventListener('change', (e) => { state.dashDate = e.target.value; renderSupDashboard(); });
+      document.getElementById('btnDashAllDates').addEventListener('click', () => { state.dashDate = ''; document.getElementById('dashDate').value = ''; renderSupDashboard(); });
+      document.querySelectorAll('.dash-shift-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          state.dashShift = b.dataset.dshift;
+          document.querySelectorAll('.dash-shift-btn').forEach(x => {
+            x.className = x === b
+              ? 'dash-shift-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white flex-1'
+              : 'dash-shift-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 flex-1';
+          });
+          renderSupDashboard();
+        });
+      });
+
+      // توليد تقارير الواتساب بالصيغة المطلوبة تماماً
+      function buildWhatsAppReports() {
+        const date = document.getElementById('waDate').value || getTodayISO();
+        const shift = document.getElementById('waShift').value || 'ALL';
+        const dateHeader = formatReportDate(date);
+
+        const filtered = state.loads.filter(l => l.date === date && (shift === 'ALL' || l.shift === shift));
+        const sumProd = (pName) => filtered.filter(l => l.product.toLowerCase() === pName.toLowerCase()).reduce((s, l) => s + Number(l.tons || 0), 0);
+
+        const whiteCBags = sumProd('White C Bags');
+        const srcBag = sumProd('SRC Bag');
+        const jcBag = sumProd('JC Bag');
+        const opcBulk = sumProd('OPC bulk');
+        const ppcSBulk = sumProd('PPC S Bulk');
+        const srcBulk = sumProd('SRC Bulk');
+        const bonyanBulk = sumProd('Bonyan Bulk');
+        const whiteCBulk = sumProd('White C Bulk');
+        const whiteCJumbo = sumProd('White C Jumbo');
+        const owcJumbo = sumProd('OWC Jumbo');
+
+        const coreNames = ['white c bags', 'src bag', 'jc bag', 'opc bulk', 'ppc s bulk', 'src bulk', 'bonyan bulk', 'white c bulk', 'white c jumbo', 'owc jumbo'];
+        const extraLines = [];
+        let extraWhite = 0, extraGrey = 0;
+        state.products.forEach(p => {
+          const low = p.name.toLowerCase();
+          if (!coreNames.includes(low) && p.category !== 'Clinker') {
+            const v = sumProd(p.name);
+            extraLines.push(`${p.name.padEnd(14, ' ')}- ${fmtVal(v)}`);
+            if (p.category === 'White') extraWhite += v;
+            else extraGrey += v;
+          }
+        });
+
+        const totalSales = whiteCBags + srcBag + jcBag + opcBulk + ppcSBulk + srcBulk + bonyanBulk + whiteCBulk + whiteCJumbo + owcJumbo + extraWhite + extraGrey;
+        const totalWhite = whiteCBags + whiteCBulk + whiteCJumbo + owcJumbo + extraWhite;
+        const totalGrey = srcBag + jcBag + opcBulk + ppcSBulk + srcBulk + bonyanBulk + extraGrey;
+
+        const nonClinker = filtered.filter(l => {
+          const po = state.products.find(p => p.name.toLowerCase() === l.product.toLowerCase());
+          return !po || po.category !== 'Clinker';
+        });
+        const khumrah = nonClinker.filter(l => l.channel === 'Khumrah sales').reduce((s, l) => s + Number(l.tons || 0), 0);
+        const plant = nonClinker.filter(l => l.channel === 'Plant sales').reduce((s, l) => s + Number(l.tons || 0), 0);
+
+        const clinkerItems = filtered.filter(l => l.product.toLowerCase() === 'w.c export clinker');
+        const clinkerTons = clinkerItems.reduce((s, l) => s + Number(l.tons || 0), 0);
+        const clinkerTrucks = String(clinkerItems.length).padStart(2, '0');
+
+        const rep1 = [
+          dateHeader,
+          ...(shift !== 'ALL' ? [shift === 'Day' ? 'Shift: Day (08:00 - 20:00)' : 'Shift: Night (20:00 - 08:00)'] : []),
+          '',
+          `White C Bags  - ${fmtVal(whiteCBags)}`,
+          `SRC Bag          - ${fmtVal(srcBag)}`,
+          `JC Bag.           - ${fmtVal(jcBag)}`,
+          `OPC bulk        - ${fmtVal(opcBulk)}`,
+          `PPC S Bulk     - ${fmtVal(ppcSBulk)}`,
+          `SRC Bulk         - ${fmtVal(srcBulk)}`,
+          `Bonyan Bulk    - ${fmtVal(bonyanBulk)}`,
+          `White C Bulk    - ${fmtVal(whiteCBulk)}`,
+          `White C Jumbo - ${fmtVal(whiteCJumbo)}`,
+          `OWC Jumbo      - ${fmtVal(owcJumbo)}`,
+          ...extraLines,
+          '--------------------------------------',
+          `Total sales   = ${fmtVal(totalSales)}`,
+          '',
+          `Total White  = ${fmtVal(totalWhite)}`,
+          `Total Grey    = ${fmtVal(totalGrey)}`,
+          '',
+          `Khumrah sales = ${fmtVal(khumrah)}`,
+          `Plant sales   = ${fmtVal(plant)}`,
+          '',
+          'W.C export clinker ',
+          `Dispatch    - ${fmtVal(clinkerTons)}`,
+          `Truck 🚚   - ${clinkerTrucks}`
+        ];
+        document.getElementById('waReport1Box').value = rep1.join('\n');
+
+        const snap = state.snapshots.find(s => s.date === date && (shift === 'ALL' || s.shift === shift))
+          || state.snapshots.find(s => s.date === date)
+          || state.snapshots[state.snapshots.length - 1]
+          || defaultSnapshot(date, 'Day');
+
+        const s = snap.silos;
+        const st = snap.stock;
+        const b = snap.burstage;
+        const pr = snap.printer;
+
+        const srcTot = (Number(st.srcPlts) * 3600) + Number(st.srcLoose);
+        const jcTot = (Number(st.jcPlts) * 3600) + Number(st.jcLoose);
+        const wcTot = (Number(st.wc75) * 7500) + (Number(st.wc70) * 7000) + Number(st.wcLoose);
+        const remCk = st.ckRemPlts ?? Math.max(0, Number(st.ckStartPlts || 0) - Number(st.ckUsedPlts || 0));
+        const burstTot = Number(b.wcBags) + Number(b.srcBags) + Number(b.jcBags);
+        const burstAvgPct = Math.max(Number(b.wcPct || 0), Number(b.srcPct || 0), Number(b.jcPct || 0)).toFixed(2);
+
+        const rep2 = [
+          dateHeader,
+          'Silo Levels',
+          `1 -  ${s.s1.pct}% - ${s.s1.status || 'E/H'}   -  ${s.s1.mtr} mtr`,
+          `2 -  ${s.s2.pct}% -      "       -  ${s.s2.mtr}  "`,
+          `3 -  ${s.s3.pct}% -      "       -  ${s.s3.mtr}  "`,
+          `Ch 1 - ${s.ch1.pct}%  "     -  ${s.ch1.mtr}  "`,
+          `Ch 2 - ${s.ch2.pct}%   "      -  ${s.ch2.mtr} "`,
+          `Ch 3  - ${s.ch3.pct}%    "     -  ${s.ch3.mtr} "`,
+          `Ch 4  - ${s.ch4.pct}%     "     -  ${s.ch4.mtr} "`,
+          `Silo 5 - ${s.s5.pct}%    "     -  ${s.s5.mtr} "`,
+          '',
+          ' *BAG STOCK*  ',
+          `SRC CPI Plts(3.6k) - ${String(st.srcPlts).padStart(2, '0')}`,
+          `Loose.         -  ${st.srcLoose}`,
+          `Total = (${srcTot}) bags`,
+          '',
+          `JC CPI Plts(3.6k)- *${st.jcPlts}*`,
+          `Loose.               - *${st.jcLoose}*`,
+          `Total = *(${jcTot})* bags`,
+          '',
+          'W.C. New design  plts',
+          `Pallets (7.5k) - ${String(st.wc75).padStart(2, '0')}`,
+          `Pallets ( 7.k) - ${String(st.wc70).padStart(2, '0')}`,
+          `Loose.            - ${st.wcLoose}`,
+          `Total = (${wcTot}) bags `,
+          '',
+          'CK  (🇯🇴) jumbo bags',
+          `Pallets      -  ${String(remCk).padStart(2, '0')}`,
+          `Loose       ‐  ${String(st.ckLoose).padStart(2, '0')}`,
+          '',
+          'BAG BURSTAGE',
+          '',
+          `W.C  = ${String(b.wcBags).padStart(2, '0')} bags - ${Number(b.wcPct).toFixed(2)}%`,
+          `SRC = ${String(b.srcBags).padStart(2, '0')} bags - ${Number(b.srcPct).toFixed(2)}%`,
+          `J-C  = ${String(b.jcBags).padStart(2, '0')} bags - ${Number(b.jcPct).toFixed(2)}%`,
+          '--------------------------------------',
+          `Total= ${burstTot} bags - ${burstAvgPct}%`,
+          '',
+          'Printer consumables:',
+          '',
+          'Makeup',
+          `${String(pr.makeupQty).padStart(2, '0')} ----  Expiry date${pr.makeupExp ? ' ' + pr.makeupExp : ''}`,
+          '',
+          'Ink',
+          `${String(pr.inkQty).padStart(2, '0')} ---- Expiry date${pr.inkExp ? ' ' + pr.inkExp : ''}`,
+          '',
+          'Cleaner ',
+          `${String(pr.cleanerQty).padStart(2, '0')} ---- Expiry date${pr.cleanerExp ? ' ' + pr.cleanerExp : ''}`
+        ];
+        document.getElementById('waReport2Box').value = rep2.join('\n');
+      }
+
+      document.getElementById('waDate').addEventListener('change', buildWhatsAppReports);
+      document.getElementById('waShift').addEventListener('change', buildWhatsAppReports);
+
+      function copyBox(id) {
+        const el = document.getElementById(id);
+        el.select();
+        el.setSelectionRange(0, 99999);
+        try { document.execCommand('copy'); toast(t().toastCopied); } catch (e) {}
+      }
+      function sendWa(id) {
+        const txt = document.getElementById(id).value;
+        window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener,noreferrer');
+      }
+      document.getElementById('btnCopyWa1').addEventListener('click', () => copyBox('waReport1Box'));
+      document.getElementById('btnSendWa1').addEventListener('click', () => sendWa('waReport1Box'));
+      document.getElementById('btnCopyWa2').addEventListener('click', () => copyBox('waReport2Box'));
+      document.getElementById('btnSendWa2').addEventListener('click', () => sendWa('waReport2Box'));
+
+      // إدارة السجل والإعدادات (Sub-tab C)
+      function renderSupSettings() {
+        const box = document.getElementById('managedProductsList');
+        box.innerHTML = '';
+        state.products.forEach(p => {
+          const sp = document.createElement('span');
+          sp.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-extrabold';
+          sp.innerHTML = `<span dir="ltr">${p.name}</span> <span class="text-[10px] text-slate-500">(${p.category})</span>`;
+          if (state.products.length > 1) {
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'text-rose-600 font-extrabold';
+            del.textContent = '✕';
+            del.onclick = () => {
+              state.products = state.products.filter(x => x.name !== p.name);
+              saveAll();
+              renderOpProducts();
+              refreshSupervisorAll();
+            };
+            sp.appendChild(del);
+          }
+          box.appendChild(sp);
+        });
+
+        const q = document.getElementById('setSearchInput').value.trim().toLowerCase();
+        const tbody = document.getElementById('fullLogTableBody');
+        tbody.innerHTML = '';
+        state.loads
+          .filter(l => !q || l.product.toLowerCase().includes(q) || l.operator.toLowerCase().includes(q) || l.notes.toLowerCase().includes(q))
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .forEach(item => {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50';
+            tr.innerHTML = `
+              <td class="py-2.5 px-3 whitespace-nowrap font-bold">${item.date} <span class="text-xs text-slate-500">(${item.shift})</span></td>
+              <td class="py-2.5 px-3 font-extrabold" dir="ltr">${item.product}</td>
+              <td class="py-2.5 px-3 text-xs font-bold text-slate-600">${item.channel}</td>
+              <td class="py-2.5 px-3 font-bold">${item.operator}</td>
+              <td class="py-2.5 px-3 text-xs font-bold" dir="ltr">${item.start}-${item.end} (${item.dur}m)</td>
+              <td class="py-2.5 px-3 font-extrabold text-emerald-700">${item.tons}</td>
+              <td class="py-2.5 px-3 text-xs text-slate-600">${item.notes}</td>
+              <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                <button type="button" data-ed="${item.id}" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-bold">✏️</button>
+                <button type="button" data-dl="${item.id}" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">🗑️</button>
+              </td>
+            `;
+            tbody.appendChild(tr);
+          });
+      }
+
+      document.getElementById('setSearchInput').addEventListener('input', renderSupSettings);
+
+      document.getElementById('addProductForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newProdName').value.trim();
+        const category = document.getElementById('newProdCategory').value;
+        if (!name) return;
+        if (!state.products.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          state.products.push({ name, category });
+          saveAll();
+          renderOpProducts();
+          refreshSupervisorAll();
+        }
+        document.getElementById('newProdName').value = '';
+      });
+
+      document.getElementById('pinChangeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const np = document.getElementById('updatedPinField').value.trim();
+        if (np.length >= 4) {
+          state.pin = np;
+          saveAll();
+          document.getElementById('updatedPinField').value = '';
+          toast(t().toastPinSaved);
+        }
+      });
+
+      document.getElementById('fullLogTableBody').addEventListener('click', (e) => {
+        const eb = e.target.closest('[data-ed]');
+        const db = e.target.closest('[data-dl]');
+        if (eb) {
+          const item = state.loads.find(l => l.id === eb.dataset.ed);
+          if (!item) return;
+          document.getElementById('editRecordId').value = item.id;
+          document.getElementById('editDate').value = item.date;
+          document.getElementById('editShift').value = item.shift;
+          document.getElementById('editOp').value = item.operator;
+          document.getElementById('editChannel').value = item.channel;
+          const ps = document.getElementById('editProd');
+          ps.innerHTML = '';
+          state.products.forEach(p => {
+            const o = document.createElement('option');
+            o.value = p.name; o.textContent = p.name; ps.appendChild(o);
+          });
+          ps.value = item.product;
+          document.getElementById('editTons').value = item.tons;
+          document.getElementById('editStart').value = item.start;
+          document.getElementById('editEnd').value = item.end;
+          document.getElementById('editNotes').value = item.notes;
+          document.getElementById('editModal').classList.remove('hidden');
+          document.getElementById('editModal').classList.add('flex');
+        } else if (db) {
+          const id = db.dataset.dl;
+          askConfirm('Delete Record', 'Are you sure you want to delete this record?', () => {
+            state.loads = state.loads.filter(l => l.id !== id);
+            saveAll();
+            refreshSupervisorAll();
+            renderOpRecent();
+          });
+        }
+      });
+
+      document.getElementById('btnCloseEdit').addEventListener('click', () => {
+        document.getElementById('editModal').classList.add('hidden');
+        document.getElementById('editModal').classList.remove('flex');
+      });
+      document.getElementById('btnCancelEdit').addEventListener('click', () => {
+        document.getElementById('editModal').classList.add('hidden');
+        document.getElementById('editModal').classList.remove('flex');
+      });
+      document.getElementById('editForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editRecordId').value;
+        const idx = state.loads.findIndex(l => l.id === id);
+        if (idx === -1) return;
+        const start = document.getElementById('editStart').value;
+        const end = document.getElementById('editEnd').value;
+        state.loads[idx] = {
+          ...state.loads[idx],
+          date: document.getElementById('editDate').value,
+          shift: document.getElementById('editShift').value,
+          operator: document.getElementById('editOp').value.trim(),
+          channel: document.getElementById('editChannel').value,
+          product: document.getElementById('editProd').value,
+          tons: parseFloat(document.getElementById('editTons').value),
+          start, end, dur: calcDuration(start, end),
+          notes: document.getElementById('editNotes').value.trim() || 'Normal'
+        };
+        saveAll();
+        document.getElementById('editModal').classList.add('hidden');
+        document.getElementById('editModal').classList.remove('flex');
+        refreshSupervisorAll();
+        renderOpRecent();
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        if (!state.loads.length) return;
+        const headers = ['Date', 'Shift', 'Channel', 'Operator', 'Product', 'Start', 'End', 'Duration_Min', 'Tons', 'Notes'];
+        const rows = state.loads.map(r => [r.date, r.shift, r.channel, r.operator, r.product, r.start, r.end, r.dur, r.tons, r.notes]);
+        const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `packing_dispatch_${getTodayISO()}.csv`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btnLoadSample').addEventListener('click', () => {
+        state.loads = generateSampleLoads(getTodayISO());
+        saveAll();
+        refreshSupervisorAll();
+        renderOpRecent();
+      });
+
+      document.getElementById('btnClearData').addEventListener('click', () => {
+        askConfirm('Clear Data', 'Clear all truck loading records?', () => {
+          state.loads = [];
+          saveAll();
+          refreshSupervisorAll();
+          renderOpRecent();
+        });
+      });
+
+      // تطبيق اللغة وتحديث اتجاه الصفحة RTL / LTR
+      function applyLang() {
+        const d = t();
+        document.documentElement.lang = state.lang;
+        document.documentElement.dir = d.dir;
+        document.getElementById('langToggleTxt').textContent = d.langBtn;
+        document.getElementById('appTitle').textContent = d.appTitle;
+        document.getElementById('headerShiftInfo').textContent = d.shiftInfo(getCurrentShift());
+        document.getElementById('navOperatorsTxt').textContent = d.navOp;
+        document.getElementById('navSupervisorsTxt').textContent = d.navSup;
+        document.getElementById('btnLockSupTxt').textContent = d.lockSup;
+
+        document.getElementById('opTabLoadingTxt').textContent = d.opTabLoad;
+        document.getElementById('opTabStockTxt').textContent = d.opTabStock;
+        document.getElementById('opFormTitle').textContent = d.opFormTitle;
+        document.getElementById('opFormSub').textContent = d.opFormSub;
+        document.getElementById('lblOpDate').textContent = d.date;
+        document.getElementById('lblOpShift').textContent = d.shift;
+        document.getElementById('opShiftDayTxt').textContent = d.dayShift;
+        document.getElementById('opShiftNightTxt').textContent = d.nightShift;
+        document.getElementById('lblOpName').textContent = d.opName;
+        document.getElementById('lblOpChannel').textContent = d.channel;
+        document.getElementById('lblOpProduct').textContent = d.product;
+        document.getElementById('lblProductLockNote').textContent = d.prodLockNote;
+        document.getElementById('lblOpStart').textContent = d.start;
+        document.getElementById('lblOpEnd').textContent = d.end;
+        document.getElementById('btnOpStartNow').textContent = d.now;
+        document.getElementById('btnOpEndNow').textContent = d.now;
+        document.getElementById('lblOpDur').textContent = d.durLbl;
+        document.getElementById('lblOpTons').textContent = d.tons;
+        document.getElementById('lblOpDelay').textContent = d.delay;
+        document.getElementById('lblOpNoteText').textContent = d.note;
+        document.getElementById('btnSaveLoadTxt').textContent = d.saveLoad;
+        document.getElementById('opStatTrucksLbl').textContent = d.opStatTrucks;
+        document.getElementById('opStatTonsLbl').textContent = d.opStatTons;
+        document.getElementById('opRecentHeading').textContent = d.opRecentH;
+        document.getElementById('opRecentNote').textContent = d.opRecentSub;
+
+        document.getElementById('stockTitle').textContent = d.stockTitle;
+        document.getElementById('stockSub').textContent = d.stockSub;
+        document.getElementById('btnSaveStockTxt').textContent = d.saveStock;
+
+        document.getElementById('supTabDashTxt').textContent = d.supTabDash;
+        document.getElementById('supTabWhatsAppTxt').textContent = d.supTabWa;
+        document.getElementById('supTabSettingsTxt').textContent = d.supTabSet;
+        document.getElementById('dashTitle').textContent = d.dashTitle;
+        document.getElementById('lblDashDate').textContent = d.date + ':';
+        document.getElementById('btnDashAllDates').textContent = d.all;
+        document.getElementById('kpiTrucksLbl').textContent = d.kpiTrucks;
+        document.getElementById('kpiTonsLbl').textContent = d.kpiTons;
+        document.getElementById('kpiAvgLbl').textContent = d.kpiAvg;
+        document.getElementById('kpiClinkerLbl').textContent = d.kpiClinker;
+        document.getElementById('prodBreakdownTitle').textContent = d.prodBreakTitle;
+        document.getElementById('prodBreakdownSub').textContent = d.prodBreakSub;
+        document.getElementById('thProdName').textContent = d.thProd;
+        document.getElementById('thProdTrucks').textContent = d.thTrucks;
+        document.getElementById('thProdTons').textContent = d.thTons;
+        document.getElementById('thProdMin').textContent = d.thMin;
+        document.getElementById('thProdMax').textContent = d.thMax;
+        document.getElementById('thProdAvg').textContent = d.thAvg;
+
+        document.getElementById('waTitle').textContent = d.waTitle;
+        document.getElementById('waSub').textContent = d.waSub;
+        document.getElementById('optWaFullDay').textContent = d.optFull;
+        document.getElementById('optWaDay').textContent = d.optDay;
+        document.getElementById('optWaNight').textContent = d.optNight;
+        document.getElementById('txtCopyWa1').textContent = d.copyBtn;
+        document.getElementById('txtSendWa1').textContent = d.waBtn;
+        document.getElementById('txtCopyWa2').textContent = d.copyBtn;
+        document.getElementById('txtSendWa2').textContent = d.waBtn;
+
+        updateDurBadge();
+      }
+
+      document.getElementById('btnLangToggle').addEventListener('click', () => {
+        state.lang = state.lang === 'ar' ? 'en' : 'ar';
+        saveAll();
+        applyLang();
+      });
+
+      // تهيئة التشغيل عند التحميل
+      loadAll();
+      const today = getTodayISO();
+      const shiftNow = getCurrentShift();
+
+      document.getElementById('opDate').value = today;
+      setOpShift(shiftNow);
+      setOpChannel('Plant sales');
+      document.getElementById('opStart').value = getHHMM(-15);
+      document.getElementById('opEnd').value = getHHMM(0);
+
+      document.getElementById('stkDate').value = today;
+      document.getElementById('stkShift').value = shiftNow;
+      document.getElementById('dashDate').value = today;
+      document.getElementById('waDate').value = today;
+
+      buildSiloTable();
+      fillStockForm();
+      renderOpProducts();
+      renderOpRecent();
+      applyLang();
+    })();
+  </script>
+</body>
+</html>
